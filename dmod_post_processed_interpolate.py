@@ -10,15 +10,11 @@ Compares results with and without SORT.
 import torch
 import cv2
 import os
-import subprocess
 import numpy as np
 from main import DMODNet
 from components.sort import Sort
-from components.morpher import opener
 from components.local_threshold import local_threshold
-from components.draw import draw
 from scipy.sparse.csgraph import connected_components
-import time
 
 device = torch.device("cuda")
 
@@ -29,8 +25,8 @@ INTERVAL = 2
 LT_SIZE = 7 # local_threshold window size
 BINARY_THRESHOLD = 75
 OPEN_SIZE = 3
-INPUT_PATH = "new_data/for_testing/home"
-OUTPUT_PATH = "output/dmod_processed/home"
+INPUT_PATH = "new_data/for_testing/47/img"
+OUTPUT_PATH = "output/dmod_processed/047"
 
 model = DMODNet(num_iterations=NUM_ITERATIONS, evaluation=True, return_all=False, return_background=False)
 model_weights_path = f"dmodnet_{NUM_ITERATIONS}_{NUM_FRAMES}_{INTERVAL}_new_lr_50.pth"
@@ -62,7 +58,6 @@ print(height)
 fifo_tensor = torch.zeros((width * height, NUM_FRAMES), dtype=torch.float32)
 frames_loaded = 0
 print("Model loaded, running predictions")
-start_time = time.time()
 for i, file in enumerate(images):
     is_even = (i % 2 == 0)
 
@@ -102,9 +97,6 @@ for i, file in enumerate(images):
         _, edited_image = cv2.threshold(edited_image, BINARY_THRESHOLD, 255, cv2.THRESH_BINARY)
         # edited_image = opener(edited_image, 3)
         edited_image = cv2.dilate(edited_image, np.ones((3, 3), np.uint8), iterations=1)
-
-        # Drawing
-        final_image_no_tracking = draw(colour_img, edited_image, 1)
 
         # Tracking
         contours, _ = cv2.findContours(edited_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -147,35 +139,7 @@ for i, file in enumerate(images):
 
     track_path = f"{OUTPUT_PATH}/track/{file}"
     raw_path = f"{OUTPUT_PATH}/raw/{file}"
-    no_track_path = f"{OUTPUT_PATH}/base/{file}"
     cv2.imwrite(track_path, track_img)
     cv2.imwrite(raw_path, clipped_image)
-    cv2.imwrite(no_track_path, final_image_no_tracking)
 
-end_time = time.time()
-print(end_time-start_time)
-
-ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/base/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/base/interpolate.mp4'"
-try:
-    # Run the command exactly as if you typed it in the terminal
-    subprocess.run(ffmpeg_command, shell=True, check=True)
-    print(f"Video successfully generated: no_interpolate.mp4")
-except subprocess.CalledProcessError as e:
-    print(f"An error occurred while trying to run FFmpeg: {e}")
-
-ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/track/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/track/interpolate.mp4'"
-try:
-    # Run the command exactly as if you typed it in the terminal
-    subprocess.run(ffmpeg_command, shell=True, check=True)
-    print(f"Video successfully generated: no_interpolate.mp4")
-except subprocess.CalledProcessError as e:
-    print(f"An error occurred while trying to run FFmpeg: {e}")
-
-ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/raw/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/raw/interpolate.mp4'"
-try:
-    # Run the command exactly as if you typed it in the terminal
-    subprocess.run(ffmpeg_command, shell=True, check=True)
-    print(f"Video successfully generated: no_interpolate.mp4")
-except subprocess.CalledProcessError as e:
-    print(f"An error occurred while trying to run FFmpeg: {e}")
 
