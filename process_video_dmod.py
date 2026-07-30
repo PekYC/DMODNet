@@ -26,8 +26,8 @@ INTERVAL = 2
 LT_SIZE = 7 # local_threshold window size
 BINARY_THRESHOLD = 75
 OPEN_SIZE = 3
-INPUT_PATH = "new_data/for_testing/home"
-OUTPUT_PATH = "output/dmod_processed/home"
+INPUT_PATH = "new_data/for_training/22/img"
+OUTPUT_PATH = "output/dmod_processed/022"
 
 model = DMODNet(num_iterations=NUM_ITERATIONS, evaluation=True, return_all=False, return_background=False)
 model_weights_path = f"dmodnet_{NUM_ITERATIONS}_{NUM_FRAMES}_{INTERVAL}_new_lr_50.pth"
@@ -152,7 +152,7 @@ for i, file in enumerate(images):
 end_time = time.time()
 print(end_time-start_time)
 
-ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/base/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/base/interpolate.mp4'"
+ffmpeg_command = f"ffmpeg -y -framerate 10 -pattern_type glob -i '{OUTPUT_PATH}/base/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/base/interpolate.mp4'"
 try:
     # Run the command exactly as if you typed it in the terminal
     subprocess.run(ffmpeg_command, shell=True, check=True)
@@ -160,7 +160,7 @@ try:
 except subprocess.CalledProcessError as e:
     print(f"An error occurred while trying to run FFmpeg: {e}")
 
-ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/track/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/track/interpolate.mp4'"
+ffmpeg_command = f"ffmpeg -y -framerate 10 -pattern_type glob -i '{OUTPUT_PATH}/track/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/track/interpolate.mp4'"
 try:
     # Run the command exactly as if you typed it in the terminal
     subprocess.run(ffmpeg_command, shell=True, check=True)
@@ -168,7 +168,7 @@ try:
 except subprocess.CalledProcessError as e:
     print(f"An error occurred while trying to run FFmpeg: {e}")
 
-ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/raw/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/raw/interpolate.mp4'"
+ffmpeg_command = f"ffmpeg -y -framerate 10 -pattern_type glob -i '{OUTPUT_PATH}/raw/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/raw/interpolate.mp4'"
 try:
     # Run the command exactly as if you typed it in the terminal
     subprocess.run(ffmpeg_command, shell=True, check=True)

@@ -9,7 +9,7 @@ import cv2
 import os
 import subprocess
 import numpy as np
-from components.rpca_gpu import gpu_robust_pca
+from components.rpca_gpu import robust_pca
 from components.sort import Sort
 from components.morpher import opener
 from components.local_threshold import local_threshold
@@ -78,7 +78,7 @@ for i, file in enumerate(images):
         # run prediction
         batch_tensor = fifo_tensor.to(device)
 
-        B, F = gpu_robust_pca(batch_tensor)
+        B, F = robust_pca(batch_tensor)
 
         heatmap_array = F[:, -1].reshape((height, width)).cpu().numpy()
         clipped_image = np.clip(heatmap_array, a_min=0.0, a_max=1.0)

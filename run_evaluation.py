@@ -1,121 +1,165 @@
-import xml.etree.ElementTree as ET
+from collections import defaultdict
 import os
 import numpy as np
 from scipy.spatial.distance import cdist
 from scipy.optimize import linear_sum_assignment
+from get_dmod_coords import get_dmod_coordinates
+from get_rpca_coords import get_rpca_coordinates
 
-GT_DIR = "final_for_real"
-PRED_DIR = "final_testing/predictions/absolute_10"
-OUTPUT_LOG_FILE = f"{PRED_DIR}/results.txt"
-MODEL_NAME = "DMODNet_5_2Y"
-MODEL_WEIGHTS = "dmodnet_5_dice_2y.pth"
+TEST_DIR = "new_data/for_testing"
+OUTPUT_LOG_FILE = "output/results.txt"
+DMOD_WEIGHTS = "dmodnet_10_10_2_new_lr_50.pth"
 DISTANCE_THRESHOLD = 5.0
 
-def get_center_from_xml(xml_root):
-    """
-    Given an xml root object, return an array of arrays
-    [[cx, cy], [cx, cy], ...] representing the center 
-    coordinates of every bounding box.
-    """
+def get_gt_coordinates(txt_file_path, extension=".png"):
+    """Parses a standard MOT tracking .txt file into a list of dictionaries."""
+    frame_dict = defaultdict(list)
+    with open(txt_file_path, 'r') as file:
+        for line in file:
+            if not line.strip(): continue
+            parts = line.strip().split(',')
+            frame_id, obj_id = int(parts[0]), int(parts[1])
+            bbox_left, bbox_top = float(parts[2]), float(parts[3])
+            bbox_width, bbox_height = float(parts[4]), float(parts[5])
+            x1, y1 = int(bbox_left), int(bbox_top)
+            x2, y2 = int(bbox_left + bbox_width), int(bbox_top + bbox_height)
+            frame_dict[frame_id].append({"id": obj_id, "bbox": [x1, y1, x2, y2]})
+
+    if not frame_dict: return []
+    max_frame = max(frame_dict.keys())
+    
+    all_frame_results = []
+    for frame_id in range(1, max_frame + 1):
+        filename = f"{frame_id:06d}{extension}"
+        all_frame_results.append({
+            "filename": filename,
+            "detections": frame_dict.get(frame_id, [])
+        })
+    return all_frame_results
+
+def get_centers(boxes):
+    """Helper to convert a list of [x1, y1, x2, y2] into [cx, cy] center points."""
     centers = []
-    for obj in xml_root.findall("object"):
-        bndbox = obj.find("bndbox")
-        if bndbox is not None:
-            xmin = float(bndbox.find('xmin').text)
-            ymin = float(bndbox.find('ymin').text)
-            xmax = float(bndbox.find('xmax').text)
-            ymax = float(bndbox.find('ymax').text)
-            
-            # Calculate center points
-            cx = (xmin + xmax) / 2.0
-            cy = (ymin + ymax) / 2.0
-            centers.append([cx, cy])
-            
+    for box in boxes:
+        x1, y1, x2, y2 = box
+        cx = (x1 + x2) / 2.0
+        cy = (y1 + y2) / 2.0
+        centers.append([cx, cy])
     return np.array(centers)
 
-total_tp = 0
-total_fp = 0
-total_fn = 0
+def evaluate_predictions(pred_results, gt_results, distance_threshold):
+    """Runs the Hungarian Algorithm frame-by-frame and calculates metrics."""
+    tp, fp, fn = 0, 0, 0
 
-with open(OUTPUT_LOG_FILE, "w") as log:
-    def log_print(message):
-        print(message)
-        log.write(message+"\n\n")
+    # Ensure we only iterate over the frames that both share
+    min_length = min(len(pred_results), len(gt_results))
+    
+    for i in range(min_length):
+        pred_frame = pred_results[i]
+        gt_frame = gt_results[i]
 
-    gt_folder = os.listdir(GT_DIR)
-    pred_folder = os.listdir(PRED_DIR)
-    for vid_id in pred_folder:
-        if vid_id not in gt_folder:
-            print(f"{vid_id} not found in gt. Skipping")
+        pred_boxes = [d['bbox'] for d in pred_frame['detections']]
+        gt_boxes = [d['bbox'] for d in gt_frame['detections']]
+
+        # Edge Cases: Empty frames
+        if not pred_boxes and not gt_boxes:
+            continue
+        if not pred_boxes:
+            fn += len(gt_boxes)
+            continue
+        if not gt_boxes:
+            fp += len(pred_boxes)
             continue
 
-        tp = 0
-        fp = 0
-        fn = 0
+        # Extract centers
+        pred_centers = get_centers(pred_boxes)
+        gt_centers = get_centers(gt_boxes)
 
-        gt_xml_folder = os.path.join(GT_DIR, vid_id, "Annotations")
-        pred_xml_folder = os.path.join(PRED_DIR, vid_id, "xmls")
+        # Distance Matrix & Hungarian Matching
+        dist_matrix = cdist(pred_centers, gt_centers, metric="euclidean")
+        row_ind, col_ind = linear_sum_assignment(dist_matrix)
 
-        pred_xml_files = os.listdir(pred_xml_folder)
-        if len(os.listdir(gt_xml_folder)) != len(pred_xml_files):
-            print(f"{vid_id} prediction does not match gt. Skipping")
-            continue
+        valid_matches = 0
+        for r, c in zip(row_ind, col_ind):
+            if dist_matrix[r, c] <= distance_threshold:
+                valid_matches += 1
 
-        for xml_file in pred_xml_files[3:]:
-            pred_path = os.path.join(pred_xml_folder, xml_file)
-            pred_root = ET.parse(pred_path).getroot()
+        # Tally metrics for this frame
+        tp += valid_matches
+        fp += len(pred_centers) - valid_matches
+        fn += len(gt_centers) - valid_matches
 
-            gt_path = os.path.join(gt_xml_folder, xml_file)
-            gt_root = ET.parse(gt_path).getroot()
+    # Final calculations for the whole video
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = 2 * ((precision * recall) / (precision + recall)) if (precision + recall) > 0 else 0.0
 
-            pred_centers = get_center_from_xml(pred_root)
-            gt_centers = get_center_from_xml(gt_root)
+    return tp, fp, fn, precision, recall, f1
 
-            if len(pred_centers) == 0 and len(gt_centers) == 0:
-                continue
-            elif len(pred_centers) == 0:
-                fn += len(gt_centers)
-                continue
-            elif len(gt_centers) == 0:
-                fp += len(pred_centers)
-                continue
+if __name__ == "__main__":
+    os.makedirs(os.path.dirname(OUTPUT_LOG_FILE), exist_ok=True)
+    
+    global_dmod_tp, global_dmod_fp, global_dmod_fn = 0, 0, 0
+    global_rpca_tp, global_rpca_fp, global_rpca_fn = 0, 0, 0
 
-            dist_matrix = cdist(pred_centers, gt_centers, metric="euclidean")
-            row_ind, col_ind = linear_sum_assignment(dist_matrix)
+    # Get a list of all folders in the test directory
+    video_folders = sorted([f for f in os.listdir(TEST_DIR) if os.path.isdir(os.path.join(TEST_DIR, f))])
 
-            valid_matches = 0
-            for r, c in zip(row_ind, col_ind):
-                if dist_matrix[r, c] <= DISTANCE_THRESHOLD:
-                    valid_matches += 1
+    with open(OUTPUT_LOG_FILE, 'w') as log_file:
+        for vid_id in video_folders:
+            print(f"Evaluating Video: {vid_id}...")
+            video_path = os.path.join(TEST_DIR, vid_id, "img")
+            gt_file = os.path.join(TEST_DIR, vid_id, "mot", f"{vid_id}.txt")
 
-            tp += valid_matches
-            fp += len(pred_centers) - valid_matches
-            fn += len(gt_centers) - valid_matches
+            # 1. Fetch Coordinates
+            gt_coords = get_gt_coordinates(gt_file)
+            dmod_coords = get_dmod_coordinates(video_path, DMOD_WEIGHTS)
+            rpca_coords = get_rpca_coordinates(video_path)
 
-        precision = tp/(tp+fp)
-        recall = tp/(tp+fn)
-        f1 = 2*((precision*recall)/(precision+recall))
+            # 2. Evaluate
+            d_tp, d_fp, d_fn, d_prec, d_rec, d_f1 = evaluate_predictions(dmod_coords, gt_coords, DISTANCE_THRESHOLD)
+            r_tp, r_fp, r_fn, r_prec, r_rec, r_f1 = evaluate_predictions(rpca_coords, gt_coords, DISTANCE_THRESHOLD)
 
-        log_print(f"=== Results for {vid_id} ===\
-    \nTrue Positive: {tp}\
-    \nFalse Positive: {fp}\
-    \nFalse Negative: {fn}\
-    \nPrecision: {precision}\
-    \nRecall: {recall}\
-    \nF1: {f1}")
-        
-        total_tp += tp
-        total_fp += fp
-        total_fn += fn
+            # 3. Add to globals
+            global_dmod_tp += d_tp; global_dmod_fp += d_fp; global_dmod_fn += d_fn
+            global_rpca_tp += r_tp; global_rpca_fp += r_fp; global_rpca_fn += r_fn
 
-    precision = total_tp/(total_tp+total_fp)
-    recall = total_tp/(total_tp+total_fn)
-    f1 = 2*((precision*recall)/(precision+recall))
+            # 4. Print & Log Video Results
+            result_str = (
+                f"=== Results for {vid_id} ===\n"
+                f"Metric        | DMODNet         | RPCA \n"
+                f"--------------|-----------------|-----------------\n"
+                f"True Pos (TP) | {d_tp:<15} | {r_tp}\n"
+                f"False Pos(FP) | {d_fp:<15} | {r_fp}\n"
+                f"False Neg(FN) | {d_fn:<15} | {r_fn}\n"
+                f"Precision     | {d_prec:<15.4f} | {r_prec:.4f}\n"
+                f"Recall        | {d_rec:<15.4f} | {r_rec:.4f}\n"
+                f"F1 Score      | {d_f1:<15.4f} | {r_f1:.4f}\n\n"
+            )
+            print(result_str)
+            log_file.write(result_str)
 
-    log_print(f"=== Overall results ===\
-    \nTrue Positive: {total_tp}\
-    \nFalse Positive: {total_fp}\
-    \nFalse Negative: {total_fn}\
-    \nPrecision: {precision}\
-    \nRecall: {recall}\
-    \nF1: {f1}")
+        # Print & Log Global Results
+        g_dmod_prec = global_dmod_tp / (global_dmod_tp + global_dmod_fp) if (global_dmod_tp + global_dmod_fp) > 0 else 0
+        g_dmod_rec = global_dmod_tp / (global_dmod_tp + global_dmod_fn) if (global_dmod_tp + global_dmod_fn) > 0 else 0
+        g_dmod_f1 = 2 * ((g_dmod_prec * g_dmod_rec) / (g_dmod_prec + g_dmod_rec)) if (g_dmod_prec + g_dmod_rec) > 0 else 0
+
+        g_rpca_prec = global_rpca_tp / (global_rpca_tp + global_rpca_fp) if (global_rpca_tp + global_rpca_fp) > 0 else 0
+        g_rpca_rec = global_rpca_tp / (global_rpca_tp + global_rpca_fn) if (global_rpca_tp + global_rpca_fn) > 0 else 0
+        g_rpca_f1 = 2 * ((g_rpca_prec * g_rpca_rec) / (g_rpca_prec + g_rpca_rec)) if (g_rpca_prec + g_rpca_rec) > 0 else 0
+
+        global_str = (
+            f"==========================================================\n"
+            f"                  FINAL GLOBAL METRICS                    \n"
+            f"==========================================================\n"
+            f"Metric        | DMODNet         | RPCA \n"
+            f"--------------|-----------------|-----------------\n"
+            f"Total TP      | {global_dmod_tp:<15} | {global_rpca_tp}\n"
+            f"Total FP      | {global_dmod_fp:<15} | {global_rpca_fp}\n"
+            f"Total FN      | {global_dmod_fn:<15} | {global_rpca_fn}\n"
+            f"Avg Precision | {g_dmod_prec:<15.4f} | {g_rpca_prec:.4f}\n"
+            f"Avg Recall    | {g_dmod_rec:<15.4f} | {g_rpca_rec:.4f}\n"
+            f"Avg F1 Score  | {g_dmod_f1:<15.4f} | {g_rpca_f1:.4f}\n"
+        )
+        print(global_str)
+        log_file.write(global_str)
