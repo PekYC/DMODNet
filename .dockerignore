@@ -7,6 +7,7 @@
 !process_video.py
 !requirements.txt
 !run_docker.sh
+!README.md
 
 **/__pycache__
 **/*.pyc
