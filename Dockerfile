@@ -3,7 +3,7 @@
 
 FROM nvcr.io/nvidia/pytorch:25.03-py3
 
-ENV cwd="/home/"
+ENV cwd="/app/"
 WORKDIR $cwd
 
 ENV LC_ALL=C.UTF-8
