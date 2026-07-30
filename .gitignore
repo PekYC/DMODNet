@@ -50,7 +50,11 @@ checkpoint_archive/
 final_for_real/
 split_dataset_92_last/
 split_dataset_92_middle/
-RPCA/
+RPCA/rpca_binarised
+RPCA/rpca_contrast
+RPCA/rpca_final
+RPCA/rpca_local_threshold
+RPCA/rpca_raw
 rpca_raw_5/
 eval_data/
 eval_metrics/
