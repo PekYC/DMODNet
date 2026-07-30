@@ -1,5 +1,5 @@
 """
-Runs a DMOD model on a single patch to get background.
+Runs a DMOD model on a single patch to compare post-processing methods.
 """
 
 import torch
@@ -30,9 +30,6 @@ model.eval()
 
 mot_tracker = Sort(max_age=5, min_hits=5, iou_threshold=0.1)
 
-clip_name = "clip_019_d_patch_19041"
-# input_patch = f"virat/for_test/001"
-# output_dir = f"output/virat/001"
 input_patch = f"dataset/train/Split_Inputs/019"
 output_dir = f"output/dmod_processed/019_interpolate"
 

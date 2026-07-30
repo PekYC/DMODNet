@@ -1,10 +1,7 @@
 """
-Runs a DMOD model, passes through post-processing method:
-1. Local thresholding
-2. Scaling and binarisation
-3. Opening
-
-Compares results with and without SORT.
+Runs a DMOD model, including post-processing and SORT, on a full video
+(folder of jpg images), and generates 3 output videos — Raw DMOD predictions,
+Without SORT, With SORT.
 """
 
 import torch
@@ -12,7 +9,7 @@ import cv2
 import os
 import subprocess
 import numpy as np
-from RPCA.rpca_gpu import gpu_robust_pca
+from main import DMODNet
 from components.sort import Sort
 from components.morpher import opener
 from components.local_threshold import local_threshold
@@ -23,12 +20,21 @@ import time
 device = torch.device("cuda")
 
 # Params
+NUM_ITERATIONS = 10
 NUM_FRAMES = 10
+INTERVAL = 2
 LT_SIZE = 7 # local_threshold window size
 BINARY_THRESHOLD = 75
 OPEN_SIZE = 3
-INPUT_PATH = "dataset/train/Split_Inputs/019"
-OUTPUT_PATH = "output/dmod_processed/019_interpolate_rpca"
+INPUT_PATH = "new_data/for_testing/home"
+OUTPUT_PATH = "output/dmod_processed/home"
+
+model = DMODNet(num_iterations=NUM_ITERATIONS, evaluation=True, return_all=False, return_background=False)
+model_weights_path = f"dmodnet_{NUM_ITERATIONS}_{NUM_FRAMES}_{INTERVAL}_new_lr_50.pth"
+state_dict = torch.load(model_weights_path, map_location=device)
+model.load_state_dict(state_dict)
+model.to(device)
+model.eval()
 
 mot_tracker = Sort(max_age=5, min_hits=5, iou_threshold=0.1)
 
@@ -37,7 +43,20 @@ os.makedirs(f"{OUTPUT_PATH}/track", exist_ok=True)
 os.makedirs(f"{OUTPUT_PATH}/raw", exist_ok=True)
 
 images = sorted([file for file in os.listdir(INPUT_PATH) if file.endswith(".jpg")])
-fifo_tensor = torch.zeros((512 * 512, NUM_FRAMES), dtype=torch.float32)
+
+height, width, _ = cv2.imread(os.path.join(INPUT_PATH, images[0])).shape
+if height > 1000:
+    height = height//2
+    width = width//2
+
+if width > 1000:
+    width = width//2
+    height = height//2
+
+print(width)
+print(height)
+
+fifo_tensor = torch.zeros((width * height, NUM_FRAMES), dtype=torch.float32)
 frames_loaded = 0
 print("Model loaded, running predictions")
 start_time = time.time()
@@ -49,7 +68,7 @@ for i, file in enumerate(images):
 
     # Process colour image
     colour_img = cv2.imread(os.path.join(INPUT_PATH, file), cv2.IMREAD_COLOR)
-    colour_img = cv2.resize(colour_img, (512, 512), interpolation=cv2.INTER_AREA)
+    colour_img = cv2.resize(colour_img, (width, height), interpolation=cv2.INTER_AREA)
     track_img = colour_img.copy()
 
     # Add gray image to tensor
@@ -66,11 +85,11 @@ for i, file in enumerate(images):
 
     if is_even:
         # run prediction
-        batch_tensor = fifo_tensor.to(device)
+        batch_tensor = fifo_tensor.unsqueeze(0).to(device)
+        with torch.no_grad():
+            predicted_output = model(batch_tensor)
 
-        B, F = gpu_robust_pca(batch_tensor)
-
-        heatmap_array = F[:, -1].reshape((512, 512)).cpu().numpy()
+        heatmap_array = predicted_output.view(height, width).cpu().numpy()
         clipped_image = np.clip(heatmap_array, a_min=0.0, a_max=1.0)
         clipped_image = (clipped_image * 255).astype(np.uint8)
 
@@ -124,16 +143,16 @@ for i, file in enumerate(images):
             cv2.rectangle(track_img, (int(x1), int(y1)), (int(x2), int(y2)), (0, 0, 255), 1)
 
     track_path = f"{OUTPUT_PATH}/track/{file}"
-    no_track_path = f"{OUTPUT_PATH}/base/{file}"
     raw_path = f"{OUTPUT_PATH}/raw/{file}"
+    no_track_path = f"{OUTPUT_PATH}/base/{file}"
     cv2.imwrite(track_path, track_img)
-    cv2.imwrite(no_track_path, final_image_no_tracking)
     cv2.imwrite(raw_path, clipped_image)
+    cv2.imwrite(no_track_path, final_image_no_tracking)
 
 end_time = time.time()
 print(end_time-start_time)
 
-ffmpeg_command = f"ffmpeg -y -framerate 10 -pattern_type glob -i '{OUTPUT_PATH}/base/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/base/interpolate.mp4'"
+ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/base/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/base/interpolate.mp4'"
 try:
     # Run the command exactly as if you typed it in the terminal
     subprocess.run(ffmpeg_command, shell=True, check=True)
@@ -141,7 +160,7 @@ try:
 except subprocess.CalledProcessError as e:
     print(f"An error occurred while trying to run FFmpeg: {e}")
 
-ffmpeg_command = f"ffmpeg -y -framerate 10 -pattern_type glob -i '{OUTPUT_PATH}/track/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/track/interpolate.mp4'"
+ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/track/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/track/interpolate.mp4'"
 try:
     # Run the command exactly as if you typed it in the terminal
     subprocess.run(ffmpeg_command, shell=True, check=True)
@@ -149,7 +168,7 @@ try:
 except subprocess.CalledProcessError as e:
     print(f"An error occurred while trying to run FFmpeg: {e}")
 
-ffmpeg_command = f"ffmpeg -y -framerate 10 -pattern_type glob -i '{OUTPUT_PATH}/raw/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/raw/interpolate.mp4'"
+ffmpeg_command = f"ffmpeg -y -framerate 30 -pattern_type glob -i '{OUTPUT_PATH}/raw/*.jpg' -c:v libx264 -pix_fmt yuv420p '{OUTPUT_PATH}/raw/interpolate.mp4'"
 try:
     # Run the command exactly as if you typed it in the terminal
     subprocess.run(ffmpeg_command, shell=True, check=True)

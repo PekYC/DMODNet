@@ -5,7 +5,7 @@ import subprocess
 import time
 import torch
 
-from RPCA.rpca_gpu import gpu_robust_pca
+from components.rpca_gpu import gpu_robust_pca
 from main import natural_sort_key, DMODNet
 
 # --- Configuration ---
