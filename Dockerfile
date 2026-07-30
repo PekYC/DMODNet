@@ -1,8 +1,6 @@
 # Edit the file to change the package requirements
-# Command to build :  docker build -t object_detection .
+# Command to build :  docker build -t <image name> .
 
-# FROM nvcr.io/nvidia/cuda:10.0-cudnn7-devel-ubuntu18.04
-# FROM nvcr.io/nvidia/cuda:10.2-cudnn8-devel-ubuntu18.04
 FROM nvcr.io/nvidia/pytorch:25.03-py3
 
 ENV cwd="/home/"
