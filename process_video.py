@@ -1,10 +1,17 @@
 """
-Runs a DMOD model, passes through post-processing method:
-1. Local thresholding
-2. Scaling and binarisation
-3. Opening
+process_video.py
 
-Compares results with and without SORT.
+Execution and inference pipeline for DMODNet (Deep Unfolding Network for Moving Object Detection).
+
+This script provides a command-line interface to process video files through the 
+pre-trained DMODNet architecture. It handles the complete video processing lifecycle:
+1. Video I/O and hardware-accelerated frame decoding.
+2. Dynamic frame-skipping logic to maintain target FPS without bottlenecking the GPU.
+3. Model inference to extract the moving object (foreground) mask.
+4. Post-processing steps including local thresholding, scaling, binarization, and morphological opening.
+5. Multi-object tracking using the SORT (Simple Online and Realtime Tracking) algorithm 
+   to maintain object IDs and estimate bounding boxes across skipped frames.
+6. Rendering and exporting the final annotated video.
 """
 
 import argparse

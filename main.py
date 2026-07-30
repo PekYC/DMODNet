@@ -1,3 +1,24 @@
+"""
+main.py
+
+This is the PyTorch implementation of DMODNet.
+
+The architecture unfolds traditional model-based iterative inference algorithms 
+into the sequential layers of a deterministic deep neural network. Specifically, 
+it utilizes the Alternating Direction Method of Multipliers (ADMM) to construct 
+its iteration layers, separating the input into background and foreground 
+(moving object) estimations while keeping parameters lightweight.
+
+NOTE: This is only the script to run DMODNet after a weights file (.pth) has 
+been created. It does not have the code for training, which can be found at
+________________.
+
+Reference:
+    "DMODNet: Deep Unfolding Network for Moving Object Detection in Satellite Videos"
+    IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, Vol. 19 (2026).
+    DOI/URL: https://ieeexplore.ieee.org/document/11419723
+"""
+
 import torch
 import torch.nn as nn
 
