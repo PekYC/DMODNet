@@ -64,8 +64,8 @@ def create_tracking_video(
     except subprocess.CalledProcessError as e:
         print(f"An error occurred while trying to run FFmpeg: {e}")
 
-video_input_path = "new_data/for_testing/67/img"
-output_dir = "output/dmod_processed/067"
+video_input_path = "new_data/for_testing/69/img"
+output_dir = "output/dmod_processed/069"
 
 # 1. Run inference (Get the coordinates)
 dmod_results = get_dmod_coordinates(

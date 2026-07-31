@@ -13,6 +13,6 @@ docker run -it --rm \
 	-v $DATA:$DATA \
 	-v /tmp/.X11-unix:/tmp/.X11-unix:rw \
 	-e DISPLAY=unix$DISPLAY \
-	object_detection
+	object_detection2
 
 # docker run -p 5000:5000 your-image-name python app.py
