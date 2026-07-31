@@ -1,0 +1,64 @@
+# Ignore common operating system files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Ignore dependency directories
+node_modules/
+vendor/
+
+# Ignore build output
+dist/
+build/
+temp/
+tmp/
+
+# Ignore log files
+*.log
+logs/
+
+# Ignore editor and IDE settings
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Ignore package manager lock files
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Ignore environment files
+.env
+.env.local
+.env.*.local
+
+# Ignore stupid files
+core.*
+
+# Ignore Data
+data/
+dataset/
+outdated/
+output/
+zoom_data/
+final_testing/
+checkpoint_archive/
+final_for_real/
+split_dataset_92_last/
+split_dataset_92_middle/
+RPCA/
+rpca_raw_5/
+eval_data/
+eval_metrics/
+car/
+new_data/
+uploads/
+virat/
+flowdata/
+result/
+results/
+airplane/
