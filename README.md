@@ -2,7 +2,7 @@
 
 This is the code for <u>running predictions</u> using the DMODNet pipeline. 
 The code for training the model along with detailed description of other 
-failed attempts can be found at _____________.
+failed attempts can be found at the [development branch](https://github.com/PekYC/DMODNet/tree/development).
 
 ## Instructions
 
