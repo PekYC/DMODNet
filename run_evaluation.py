@@ -51,23 +51,26 @@ def evaluate_predictions(pred_results, gt_results, distance_threshold):
     """Runs the Hungarian Algorithm frame-by-frame and calculates metrics."""
     tp, fp, fn = 0, 0, 0
 
-    # Ensure we only iterate over the frames that both share
-    min_length = min(len(pred_results), len(gt_results))
-    
-    for i in range(min_length):
-        pred_frame = pred_results[i]
-        gt_frame = gt_results[i]
+    pred_dict = {os.path.splitext(f["filename"])[0]: f["detections"] for f in pred_results}
+    gt_dict = {os.path.splitext(f["filename"])[0]: f["detections"] for f in gt_results}
 
-        pred_boxes = [d['bbox'] for d in pred_frame['detections']]
-        gt_boxes = [d['bbox'] for d in gt_frame['detections']]
+    # 2. Get a unified set of all unique frames across both lists
+    all_frame_names = set(pred_dict.keys()).union(set(gt_dict.keys()))
+
+    # 3. Iterate through every single frame independently
+    for frame_name in all_frame_names:
+        
+        # Pull the boxes for this frame (defaults to an empty list if the frame is missing)
+        pred_boxes = [d['bbox'] for d in pred_dict.get(frame_name, [])]
+        gt_boxes = [d['bbox'] for d in gt_dict.get(frame_name, [])]
 
         # Edge Cases: Empty frames
         if not pred_boxes and not gt_boxes:
             continue
-        if not pred_boxes:
+        if not pred_boxes: # Prediction is empty (e.g., Tracker warming up) -> All GTs missed
             fn += len(gt_boxes)
             continue
-        if not gt_boxes:
+        if not gt_boxes:   # GT is empty -> All Predictions are False Positives
             fp += len(pred_boxes)
             continue
 
@@ -84,12 +87,10 @@ def evaluate_predictions(pred_results, gt_results, distance_threshold):
             if dist_matrix[r, c] <= distance_threshold:
                 valid_matches += 1
 
-        # Tally metrics for this frame
         tp += valid_matches
         fp += len(pred_centers) - valid_matches
         fn += len(gt_centers) - valid_matches
 
-    # Final calculations for the whole video
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
     f1 = 2 * ((precision * recall) / (precision + recall)) if (precision + recall) > 0 else 0.0
