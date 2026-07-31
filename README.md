@@ -2,11 +2,28 @@
 
 This is the code for training, evaluating, and any other data processing
 or experimenting for the Small Moving Object Detection project. The code
-for simply running predictions can be found at _______________.
+for simply running predictions can be found at the [production branch](https://github.com/PekYC/DMODNet/tree/production).
 
-## Instructions
+## Documentation
 
-...
+1. `main.py`
+Where the DMODNet architecture is defined. Also where the train script is.
+
+2. `process_patch_dmod.py`
+Runs a single patch of images through dmod. Mostly used to check effects of post-processing effects.
+
+3. `get_dmod_coords.py` & `get_rpca_coords.py`
+Runs DMOD and RPCA on a folder of images respectively, and outputs a list of dictionaries, each item representing the detected coordinates in each frame.
+
+4. `generate_video.py`
+Makes use of either the dmod script or rpca script with ffmpeg to draw the coordinates onto the original frame, then combine the frames together to make a video using ffmpeg.
+
+5. `run_evaluation.py`
+Runs on an entire test folder, with each subfolder representing one video. Generates metrics like recall, precision, f1, and fps onto a txt file.
+
+6. Components folder: A bunch of files that are used in other scripts, including post-processing methods, drawing boxes, etc. Some are legacy code and not used.
+
+7. tools folder: Splits SAT and VISO datasets respectively into patches (eg: [0001.jpg, 0002.jpg, 0003.jpg], [0002.jpg, 0003.jpg, 0004.jpg]). Each patch is a subfolder. This is necessary because training DMOD requires patches, rather than one whole folder. The size of the patch represents how many images are fed into the model for one prediction.
 
 ## Past Attempts
 
@@ -65,3 +82,16 @@ up to ignore objects with displacement below a certain threshold.
 The downsides to this method is it cannot detect objects that move in place, such as 
 machinery or things that rotate, or whatever. Also, it is still susceptible to clouds
 generating false positives.
+
+## References
+
+1. Main reference paper: <br>
+"DMODNet: Deep Unfolding Network for Moving Object Detection in Satellite Videos"
+    IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, Vol. 19 (2026).
+    DOI/URL: https://ieeexplore.ieee.org/document/11419723
+
+2. VISO Dataset: https://github.com/QingyongHu/VISO <br>
+Yin, Q., Hu, Q., Liu, H., Zhang, F., Wang, Y., Lin, Z., An, W., & Guo, Y. (2021). Detecting and tracking small and dense moving objects in satellite videos: A benchmark. IEEE Transactions on Geoscience and Remote Sensing.
+
+3. SAT-MTB Dataset: https://github.com/Alioth2000/RASVSR <br>
+Wang, H., Li, S., & Zhao, M. (2024). A lightweight recurrent aggregation network for satellite video super-resolution. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, 17, 685-695. https://doi.org/10.1109/JSTARS.2023.3332449
