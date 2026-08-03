@@ -11,7 +11,7 @@ its iteration layers, separating the input into background and foreground
 
 NOTE: This is only the script to run DMODNet after a weights file (.pth) has 
 been created. It does not have the code for training, which can be found at
-________________.
+https://github.com/PekYC/DMODNet/tree/development.
 
 Reference:
     "DMODNet: Deep Unfolding Network for Moving Object Detection in Satellite Videos"
@@ -28,6 +28,7 @@ class ADMMIteration(nn.Module):
         super(ADMMIteration, self).__init__()
         # These are the learnable penalty/threshold parameters from the equations
         # Enforcing them to be positive using softplus later during the forward pass is common practice
+        # Initialised at 0.24 as per original paper's parameters
         self.mu_B = nn.Parameter(torch.tensor(0.24))
         self.mu_F = nn.Parameter(torch.tensor(0.24))
         self.mu_Y = nn.Parameter(torch.tensor(0.24))
@@ -87,6 +88,12 @@ class ADMMIteration(nn.Module):
 class ScaleLayer(nn.Module):
     def __init__(self, initial_scale=15.0, initial_bias=-5.0):
         super(ScaleLayer, self).__init__()
+        # The scale layer serves as a "threshold" to binarise the image, 
+        # something like the binarising during post-processing, except
+        # here we try to find the most optimum threshold value to use
+        # (which may not be accurate once we change the sensor). It also
+        # doens't fully binarise the image, hence the need for an actual binariser
+        # step during the post-processing.
         self.scale_weight = nn.Parameter(torch.tensor([float(initial_scale)]))
         self.bias_weight = nn.Parameter(torch.tensor([float(initial_bias)]))
 
@@ -99,7 +106,6 @@ class DMODNet(nn.Module):
     def __init__(self, num_iterations=5, evaluation=False, return_all=False, return_background=False):
         super(DMODNet, self).__init__()
         self.layers = nn.ModuleList([ADMMIteration(num_features=None) for _ in range(num_iterations)])
-        # self.post_process = LocalThresholdLayer(k_init=2.0, window_size=11)
         self.scale_layer = ScaleLayer()
         self.return_all = return_all
         self.evaluation = evaluation
@@ -114,7 +120,7 @@ class DMODNet(nn.Module):
         for layer in self.layers:
             B, F, Y = layer(O, B, F, Y)
             
-        # Typically you return the final foreground mask estimate
+        # For troubleshooting sake
         if self.return_background:
             B_last = B[:, :, -1]
             B_last = torch.clamp(B_last, min=0.0)
@@ -131,8 +137,6 @@ class DMODNet(nn.Module):
             F_center = torch.clamp(F_center, min=0.0)
             # F_probability = self.scale_layer(F_center)
             return F_center
-            # F_cleaned = self.post_process(F_center)
-            # return F_cleaned
         else:
             if self.evaluation:
                 F = torch.abs(F)

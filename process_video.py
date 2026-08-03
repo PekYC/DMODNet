@@ -135,6 +135,7 @@ def main():
             boxes = track_bbs_ids[:, :4]
             ids = track_bbs_ids[:, 4]
 
+            # This part is to merge boxes together if they are overlapping
             xx1 = np.maximum(boxes[:, None, 0], boxes[None, :, 0])
             yy1 = np.maximum(boxes[:, None, 1], boxes[None, :, 1])
             xx2 = np.minimum(boxes[:, None, 2], boxes[None, :, 2])
