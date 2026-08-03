@@ -88,12 +88,6 @@ class ADMMIteration(nn.Module):
 class ScaleLayer(nn.Module):
     def __init__(self, initial_scale=15.0, initial_bias=-5.0):
         super(ScaleLayer, self).__init__()
-        # The scale layer serves as a "threshold" to binarise the image, 
-        # something like the binarising during post-processing, except
-        # here we try to find the most optimum threshold value to use
-        # (which may not be accurate once we change the sensor). It also
-        # doens't fully binarise the image, hence the need for an actual binariser
-        # step during the post-processing.
         self.scale_weight = nn.Parameter(torch.tensor([float(initial_scale)]))
         self.bias_weight = nn.Parameter(torch.tensor([float(initial_bias)]))
 
@@ -103,13 +97,10 @@ class ScaleLayer(nn.Module):
         return probability_map
 
 class DMODNet(nn.Module):
-    def __init__(self, num_iterations=5, evaluation=False, return_all=False, return_background=False):
+    def __init__(self, num_iterations=5):
         super(DMODNet, self).__init__()
         self.layers = nn.ModuleList([ADMMIteration(num_features=None) for _ in range(num_iterations)])
         self.scale_layer = ScaleLayer()
-        self.return_all = return_all
-        self.evaluation = evaluation
-        self.return_background = return_background
 
     def forward(self, O):
         B = torch.zeros_like(O)
@@ -120,29 +111,10 @@ class DMODNet(nn.Module):
         for layer in self.layers:
             B, F, Y = layer(O, B, F, Y)
             
-        # For troubleshooting sake
-        if self.return_background:
-            B_last = B[:, :, -1]
-            B_last = torch.clamp(B_last, min=0.0)
-            # B_probability = self.scale_layer(B_last)
-            F_last = F[:, :, -1]
-            if self.evaluation:
-                F_last = torch.abs(F_last)
-            F_last = torch.clamp(F_last, min=0.0)
-            return B_last, F_last
-        if not self.return_all:
-            F_center = F[:, :, -1]
-            if self.evaluation:
-                F_center = torch.abs(F_center)
-            F_center = torch.clamp(F_center, min=0.0)
-            # F_probability = self.scale_layer(F_center)
-            return F_center
-        else:
-            if self.evaluation:
-                F = torch.abs(F)
-            F = torch.clamp(F, min=0.0)
-            F_probability = self.scale_layer(F)
-            return F_probability
+        F_center = F[:, :, -1]
+        F_center = torch.abs(F_center)
+        F_center = torch.clamp(F_center, min=0.0)
+        return F_center
 
 
     
