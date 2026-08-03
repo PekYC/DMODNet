@@ -1,3 +1,13 @@
+"""
+generate_video.py
+
+Contains the function to convert frame coordinates into videos, and the script
+to generate a video from a given folder. To change video, modify the filepath 
+below and to generate RPCA video, import the RPCA video function and swap out the 
+DMOD function below.
+"""
+
+
 import cv2
 import os
 import subprocess

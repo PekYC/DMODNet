@@ -31,16 +31,22 @@ Runs on an entire test folder, with each subfolder representing one video. Gener
 Tried and failed. Able to detect big motions, but cannot detect small cars
 
 2. Tensor RPCA
-Tensor RPCA is basically _______.
-Results were pretty much the same as regular RPCA, but like 50x slower. Maybe
-I implemented wrongly, since no publicly available implementation either and 
-I tried to implement from scratch, but yeah.
+Tensor RPCA is basically RPCA but without flattening the images into 1D-arrays.
+So TRPCA is calculating on a 3D matrix of (Height, Width, Time) instead of a 
+2D-array of (Height * Width, Time) like in standard RPCA. The idea is that the 
+model has additional information to work with, namely the spatial dimention.
+However, the results were pretty much the same as regular RPCA, but like 50x 
+slower. Maybe I implemented wrongly, since no publicly available implementation 
+either and I tried to implement from scratch, but yeah.
 
 3. uQRPCA+
-uQRPCA+ is ______________.
-Unfortunately, the results were very bad and like optical flow, failed to detect 
-small objects. I got the code directly from the author of the original paper, so
-this one is not a problem with my implementation for sure. 
+uQRPCA+ is RPCA but with imaginary numbers instead of just real numbers. The idea
+is that instead of dealing with grayscale images, we can now process colour images.
+Again, this is to give the model more information to work with while still remaining
+as a 2D image (albeit with imaginary numbers). Unfortunately, the results were very 
+bad and like optical flow, failed to detect small objects. I got the code directly 
+from the author of the original paper, so this one is not a problem with my 
+implementation for sure. 
 
 4. ByteTrack (to replace SORT)
 Because ByteTrack matches high-score and low-score detection boxes, it has a 

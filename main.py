@@ -1,3 +1,23 @@
+"""
+main.py
+
+This is the PyTorch implementation of DMODNet.
+
+The architecture unfolds traditional model-based iterative inference algorithms 
+into the sequential layers of a deterministic deep neural network. Specifically, 
+it utilizes the Alternating Direction Method of Multipliers (ADMM) to construct 
+its iteration layers, separating the input into background and foreground 
+(moving object) estimations while keeping parameters lightweight.
+
+This is the code to train the model. When training, remember to change the filepath
+for the .pth file in line 482 (EarlyStopping).
+
+Reference:
+    "DMODNet: Deep Unfolding Network for Moving Object Detection in Satellite Videos"
+    IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, Vol. 19 (2026).
+    DOI/URL: https://ieeexplore.ieee.org/document/11419723
+"""
+
 import xml.etree.ElementTree as ET
 import torch
 import torch.nn as nn
@@ -195,6 +215,7 @@ class ADMMIteration(nn.Module):
         return B_next, F_next, Y_next
 
 class LocalThresholdLayer(nn.Module):
+    # Legacy code that didn't really work. Feel free to delete (or experiment if you're curious)
     def __init__(self, k_init=2.0, window_size=11):
         super(LocalThresholdLayer, self).__init__()
         self.k = nn.Parameter(torch.tensor([float(k_init)]))
@@ -226,6 +247,7 @@ class LocalThresholdLayer(nn.Module):
         return out
 
 class ScaleLayer(nn.Module):
+    # Legacy code that didn't really work. Feel free to delete (or experiment if you're curious)
     def __init__(self, initial_scale=15.0, initial_bias=-5.0):
         super(ScaleLayer, self).__init__()
         self.scale_weight = nn.Parameter(torch.tensor([float(initial_scale)]))
@@ -259,9 +281,10 @@ class DMODNet(nn.Module):
         if self.return_background:
             B_last = B[:, :, -1]
             B_last = torch.clamp(B_last, min=0.0)
-            # B_probability = self.scale_layer(B_last)
             F_last = F[:, :, -1]
             if self.evaluation:
+                # I don't rmb why I did torch.abs first before torch.clamp when evaluating.
+                # The results barely changed, so feel free to delete if you deem unnecessary.
                 F_last = torch.abs(F_last)
             F_last = torch.clamp(F_last, min=0.0)
             return B_last, F_last
@@ -270,10 +293,7 @@ class DMODNet(nn.Module):
             if self.evaluation:
                 F_center = torch.abs(F_center)
             F_center = torch.clamp(F_center, min=0.0)
-            # F_probability = self.scale_layer(F_center)
             return F_center
-            # F_cleaned = self.post_process(F_center)
-            # return F_cleaned
         else:
             if self.evaluation:
                 F = torch.abs(F)
