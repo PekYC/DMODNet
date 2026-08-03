@@ -49,7 +49,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     print(f"Loading model weights from {args.weights}")
-    model = DMODNet(num_iterations=args.num_iterations, evaluation=True)
+    model = DMODNet(num_iterations=args.num_iterations)
     state_dict = torch.load(args.weights, map_location=device)
     model.load_state_dict(state_dict)
     model.to(device)

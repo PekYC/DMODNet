@@ -2,7 +2,7 @@
 **/*
 
 !components/
-!dmondnet_10_10_2_new_lr_50.pth
+!dmodnet_10_10_2_new_lr_50.pth
 !main.py
 !process_video.py
 !requirements.txt
